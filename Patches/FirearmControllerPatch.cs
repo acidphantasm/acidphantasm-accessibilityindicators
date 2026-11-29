@@ -5,31 +5,35 @@ using UnityEngine;
 using EFT;
 using AccessibilityIndicators.IndicatorUI;
 using AccessibilityIndicators.Helpers;
+// ReSharper disable InconsistentNaming
 
-namespace AccessibilityIndicators.Patches
+namespace AccessibilityIndicators.Patches;
+
+internal class FirearmControllerPatch : ModulePatch
 {
-    internal class FirearmControllerPatch : ModulePatch
+    private static readonly AccessTools.FieldRef<Player.FirearmController, Player> ShotPlayer = AccessTools.FieldRefAccess<Player.FirearmController, Player>("_player");
+
+    protected override MethodBase GetTargetMethod()
     {
-        private static FieldInfo playerInfo;
+        return AccessTools.Method(typeof(Player.FirearmController), nameof(Player.FirearmController.InitiateShot));
+    }
 
-        protected override MethodBase GetTargetMethod()
+    [PatchPostfix]
+    static void PatchPostfix(Player.FirearmController __instance, Vector3 shotPosition)
+    {
+        if (__instance == null || !Indicators.Enable || !Indicators.Gunshots.Enabled)
         {
-            playerInfo = AccessTools.Field(typeof(Player.FirearmController), "_player");
-            return AccessTools.Method(typeof(Player.FirearmController), nameof(Player.FirearmController.InitiateShot));
+            return;
         }
 
-        [PatchPostfix]
-        static void PatchPostfix(Player.FirearmController __instance, Vector3 shotPosition)
+        var player = ShotPlayer(__instance);
+        if (player == null || player.IsYourPlayer)
         {
-            if (__instance == null) return;
-
-            var player = (Player)playerInfo.GetValue(__instance);
-
-            if (player.IsYourPlayer || !Indicators.Enable || !Indicators.EnableShots || (!player.IsAI && player.IsGroupedWithMainPlayer() && !Indicators.ShowTeammates)) return;
-
-            var isTeammate = player.IsGroupedWithMainPlayer();
-
-            Indicators.PrepareShot(shotPosition, player.ProfileId, isTeammate);
+            return;
         }
+
+        var isTeammate = player.IsGroupedWithMainPlayer();
+
+        Indicators.PrepareShot(shotPosition, player.ProfileId, isTeammate, player);
     }
 }

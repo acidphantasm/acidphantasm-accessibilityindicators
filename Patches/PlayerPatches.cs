@@ -1,92 +1,93 @@
-﻿using AccessibilityIndicators.Helpers;
-using AccessibilityIndicators.IndicatorUI;
-using Audio.Data;
+﻿using AccessibilityIndicators.IndicatorUI;
 using CommonAssets.Scripts.Audio;
 using EFT;
 using HarmonyLib;
 using SPT.Reflection.Patching;
 using System.Reflection;
-using UnityEngine;
+// ReSharper disable InconsistentNaming
 
-namespace AccessibilityIndicators.Patches
+namespace AccessibilityIndicators.Patches;
+
+internal static class MovementSound
 {
-    internal class DefaultPlayPatch : ModulePatch
+    private static readonly AccessTools.FieldRef<Player, float> Distance = AccessTools.FieldRefAccess<Player, float>("_distance");
+
+    public static void Show(Player player, EAudioMovementState state, float? volume = null)
     {
-        private static FieldInfo distanceInfo;
-        protected override MethodBase GetTargetMethod()
-        {
-            distanceInfo = AccessTools.Field(typeof(Player), "_distance");
-            return AccessTools.Method(typeof(Player), nameof(Player.DefaultPlay));
-        }
-
-        [PatchPostfix]
-        static void PatchPostfix(Player __instance, EAudioMovementState movementState)
-        {
-            if (__instance == null 
-                || __instance.IsYourPlayer 
-                || !Indicators.Enable
-                || (!__instance.IsAI && __instance.IsGroupedWithMainPlayer() && !Indicators.ShowTeammates)) return;
-
-            var position = __instance.Position;
-            var distance = (float)distanceInfo.GetValue(__instance);
-            var isTeammate = __instance.IsGroupedWithMainPlayer();
-
-            Indicators.PrepareStep(movementState, position, distance, __instance.ProfileId, isTeammate);
-        }
+        Indicators.PrepareStep(state, player, Distance(player), volume);
     }
-    internal class PlayStepSoundPatch : ModulePatch
+}
+
+internal class DefaultPlayPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
     {
-        private static FieldInfo distanceInfo;
-        protected override MethodBase GetTargetMethod()
-        {
-            distanceInfo = AccessTools.Field(typeof(Player), "_distance");
-            return AccessTools.Method(typeof(Player), nameof(Player.PlayStepSound));
-        }
-
-        [PatchPostfix]
-        static void PatchPostfix(Player __instance)
-        {
-            if (__instance == null
-                || __instance.IsYourPlayer
-                || !Indicators.Enable
-                || (!__instance.IsAI && __instance.IsGroupedWithMainPlayer() && !Indicators.ShowTeammates)) return;
-
-            var position = __instance.Position;
-            var distance = (float)distanceInfo.GetValue(__instance);
-            var eaudioMovementState = ((__instance.Pose == EPlayerPose.Duck) ? EAudioMovementState.Duck : EAudioMovementState.Run);
-            var isTeammate = __instance.IsGroupedWithMainPlayer();
-
-            Indicators.PrepareStep(eaudioMovementState, position, distance, __instance.ProfileId, isTeammate);
-        }
+        return AccessTools.Method(typeof(Player), nameof(Player.DefaultPlay));
     }
-    internal class PlayGearSoundPatch : ModulePatch
+
+    [PatchPostfix]
+    static void PatchPostfix(Player __instance, SoundBank bank, float volume, EAudioMovementState movementState)
     {
-        private static FieldInfo distanceInfo;
-        protected override MethodBase GetTargetMethod()
+        if (bank == null || __instance == null 
+            || __instance.IsYourPlayer 
+            || !Indicators.Enable)
         {
-            distanceInfo = AccessTools.Field(typeof(Player), "_distance");
-
-            return AccessTools.Method(
-            typeof(Player),
-            nameof(Player.PlayGearSound),
-            new[] { typeof(SoundBank), typeof(float) }
-            );
+            return;
         }
 
-        [PatchPostfix]
-        static void PatchPostfix(Player __instance)
-        {
-            if (__instance == null || __instance.IsYourPlayer || !Indicators.Enable || (!__instance.IsAI && __instance.IsGroupedWithMainPlayer() && !Indicators.ShowTeammates)) 
-                return;
+        MovementSound.Show(__instance, movementState, volume);
+    }
+}
+internal class PlayStepSoundPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(Player), nameof(Player.PlayStepSound));
+    }
 
-            if (__instance.CurrentState.Name is EPlayerState.Sprint)
-            {
-                var position = __instance.Position;
-                var distance = (float)distanceInfo.GetValue(__instance);
-                var movementState = EAudioMovementState.Sprint;
-                var isTeammate = __instance.IsGroupedWithMainPlayer();
-                Indicators.PrepareStep(movementState, position, distance, __instance.ProfileId, isTeammate);
-            }
+    [PatchPostfix]
+    static void PatchPostfix(Player __instance)
+    {
+        if (__instance == null
+            || __instance.IsYourPlayer
+            || !Indicators.Enable)
+        {
+            return;
         }
+
+        var eaudioMovementState = __instance.CurrentState?.Name == EPlayerState.Sprint
+            ? EAudioMovementState.Sprint
+            : __instance.Pose == EPlayerPose.Duck ? EAudioMovementState.Duck : EAudioMovementState.Run;
+        MovementSound.Show(__instance, eaudioMovementState);
+    }
+}
+internal class PlayGearSoundPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+
+        return AccessTools.Method(
+        typeof(Player),
+        nameof(Player.PlayGearSound),
+        [typeof(SoundBank), typeof(float)]
+        );
+    }
+
+    [PatchPostfix]
+    static void PatchPostfix(Player __instance, float volume)
+    {
+        if (__instance == null 
+            || __instance.IsYourPlayer 
+            || !Indicators.Enable)
+        {
+            return;
+        }
+
+        if (__instance.CurrentState?.Name is not EPlayerState.Sprint)
+        {
+            return;
+        }
+        
+        MovementSound.Show(__instance, EAudioMovementState.Sprint, volume);
     }
 }

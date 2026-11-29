@@ -26,6 +26,7 @@
 /// </remarks>
 #pragma warning disable 0169, 0414, 0649
 
+// ReSharper disable once CheckNamespace
 internal sealed class ConfigurationManagerAttributes
 {
     /// <summary>

@@ -14,10 +14,11 @@
     <!-- Build Settings -->
     <Deterministic>true</Deterministic>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Web/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <PropertyGroup>
-    <TarkovDir Condition=" '$(TarkovDir)' == '' ">D:\SPT 4.1 BE\</TarkovDir>
+    <TarkovDir Condition=" '$(TarkovDir)' == '' ">D:\SPT 4.1\</TarkovDir>
     <TarkovPluginsSPTDir>$(TarkovDir)BepInEx\plugins\spt\</TarkovPluginsSPTDir>
     <TarkovManagedDir>$(TarkovDir)EscapeFromTarkov_Data\Managed\</TarkovManagedDir>
     <TarkovBepInExCoreDir>$(TarkovDir)BepInEx\core\</TarkovBepInExCoreDir>
@@ -58,6 +59,9 @@
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(TarkovManagedDir)UnityEngine.CoreModule.dll</HintPath>
     </Reference>
+    <Reference Include="UnityEngine.ImageConversionModule">
+      <HintPath>$(TarkovManagedDir)UnityEngine.ImageConversionModule.dll</HintPath>
+    </Reference>
     <Reference Include="UnityEngine.IMGUIModule">
       <HintPath>$(TarkovManagedDir)UnityEngine.IMGUIModule.dll</HintPath>
     </Reference>
@@ -94,26 +98,33 @@
     <Reference Include="Unity.Postprocessing.Runtime">
       <HintPath>$(TarkovManagedDir)Unity.Postprocessing.Runtime.dll</HintPath>
     </Reference>
-    <Reference Include="Unity.AssetBundleModule">
-      <HintPath>$(TarkovManagedDir)UnityEngine.AssetBundleModule.dll</HintPath>
-    </Reference>
   </ItemGroup>
   
-  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+  <ItemGroup>
+    <None Update="Resources\**\*;LICENSE" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <ModInstallDir Condition="'$(ModInstallDir)' == ''">$(TarkovDir)BepInEx\plugins\acidphantasm-accessibilityindicators</ModInstallDir>
+    <ModReleaseDir Condition="'$(ModReleaseDir)' == ''">$(ProjectDir)release</ModReleaseDir>
+  </PropertyGroup>
+
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(SkipModPackaging)' != 'true'">
+    <PropertyGroup>
+      <ReleaseStage>$(ModReleaseDir)\acidphantasm-accessibilityindicators</ReleaseStage>
+      <ReleasePlugin>$(ReleaseStage)\BepInEx\plugins\acidphantasm-accessibilityindicators</ReleasePlugin>
+    </PropertyGroup>
     <ItemGroup>
-      <OutputDLL Include="$(ProjectDir)$(OutDir)$(TargetName).dll" />
-      <License Include="$(ProjectDir)LICENSE" />
-      <AssetBundle Include="$(ProjectDir)Resources\assets\accessibilityindicators.bundle" />
+      <ModFiles Include="$(TargetPath);$(ProjectDir)LICENSE" />
+      <ModResources Include="$(ProjectDir)Resources\**\*" />
     </ItemGroup>
 
-    <!-- Copies the output and resources to tarkov game folder -->
-    <Copy SourceFiles="@(OutputDLL);@(License)" DestinationFolder="$(TarkovDir)BepInEx\plugins\acidphantasm-accessibilityindicators\%(RecursiveDir)" />
-    <Copy SourceFiles="@(AssetBundle)" DestinationFolder="$(TarkovDir)BepInEx\plugins\acidphantasm-accessibilityindicators\assets\" />
+    <Copy SourceFiles="@(ModFiles)" DestinationFolder="$(ModInstallDir)" />
+    <Copy SourceFiles="@(ModResources)" DestinationFolder="$(ModInstallDir)\Resources\%(ModResources.RecursiveDir)" />
 
-    <!-- Creates a release zip file -->
-    <RemoveDir Directories="$(ProjectDir)release" />
-    <Copy SourceFiles="@(OutputDLL);@(License)" DestinationFolder="$(ProjectDir)release\acidphantasm-accessibilityindicators\BepInEx\plugins\acidphantasm-accessibilityindicators\%(RecursiveDir)" />
-    <Copy SourceFiles="@(AssetBundle)" DestinationFolder="$(ProjectDir)release\acidphantasm-accessibilityindicators\BepInEx\plugins\acidphantasm-accessibilityindicators\assets\" />
-    <ZipDirectory SourceDirectory="$(ProjectDir)release\acidphantasm-accessibilityindicators\" DestinationFile="$(ProjectDir)release\acidphantasm-accessibilityindicators.zip" />
+    <RemoveDir Directories="$(ReleaseStage)" />
+    <Copy SourceFiles="@(ModFiles)" DestinationFolder="$(ReleasePlugin)" />
+    <Copy SourceFiles="@(ModResources)" DestinationFolder="$(ReleasePlugin)\Resources\%(ModResources.RecursiveDir)" />
+    <ZipDirectory SourceDirectory="$(ReleaseStage)" DestinationFile="$(ModReleaseDir)\acidphantasm-accessibilityindicators.zip" Overwrite="true" />
   </Target>
 </Project>

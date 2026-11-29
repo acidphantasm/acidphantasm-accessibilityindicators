@@ -1,100 +1,99 @@
 ﻿using EFT;
 using Comfort.Common;
-using AccessibilityIndicators.IndicatorUI;
 using UnityEngine;
+using AccessibilityIndicators.Models.Indicators;
+using AccessibilityIndicators.IndicatorUI;
 
-namespace AccessibilityIndicators.Helpers
+namespace AccessibilityIndicators.Helpers;
+
+public static class Utility
 {
-    public enum BannedPhrases
+    public static Player GetMainPlayer()
     {
-        OnBeingHurtDissapoinment,
-        OnBeingHurt,
-        OnBreath,
-        OnDeath,
-    }
-    public enum VerticalityValues
-    {
-        Above,
-        Below,
-        Neither,
+        var gameWorld = Singleton<GameWorld>.Instance;
+        return gameWorld?.MainPlayer;
     }
 
-    public static class Utility
+    public static Player GetProfileByID(int id)
     {
-        public static Player GetMainPlayer()
-        {
-            var gameWorld = Singleton<GameWorld>.Instance;
-            return gameWorld?.MainPlayer;
-        }
+        var gameWorld = Singleton<GameWorld>.Instance;
 
-        public static Player GetProfileByID(int id)
+        if (gameWorld == null)
         {
-            var gameWorld = Singleton<GameWorld>.Instance;
-
-            foreach (Player player in gameWorld.allAlivePlayersByID.Values)
-            {
-                if (player.Id == id)
-                {
-                    return player;
-                }
-            }
             return null;
         }
-        public static bool IsGroupedWithMainPlayer(this Player player)
+
+        foreach (var player in gameWorld.allAlivePlayersByID.Values)
         {
-            var mainPlayerGroupId = GetMainPlayer().GroupId;
-            
-            return !string.IsNullOrEmpty(mainPlayerGroupId) && player.GroupId == mainPlayerGroupId;
+            if (player != null && player.Id == id)
+            {
+                return player;
+            }
+        }
+        
+        return null;
+    }
+    public static bool IsGroupedWithMainPlayer(this Player player)
+    {
+        var mainPlayerGroupId = GetMainPlayer()?.GroupId;
+        
+        return !string.IsNullOrEmpty(mainPlayerGroupId) && player.GroupId == mainPlayerGroupId;
+    }
+
+    public static bool TryGetSourcePosition(Player source, out Vector3 position)
+    {
+        position = default;
+        if (source == null || !source.isActiveAndEnabled || source.HealthController?.IsAlive != true)
+        {
+            return false;
         }
 
-        public static float GetDistance(Vector3 from, Vector3 to)
-        {
-            var distance = Vector3.Distance(from, to);
-            
-            return distance;
-        }
-        public static float GetAngle(Vector3 originDirection)
-        {
-            originDirection.y = 0;
-            
-            var angle = Vector3.SignedAngle(originDirection, Panel.NorthVector, Vector3.up);
-            
-            if (angle >= 0) 
-                return angle;
-            
-            return angle + 360;
-        }
-        public static float GetLookAngle(Vector3 originAngle)
-        {
-            var angle = originAngle.y - Panel.NorthDirection;
+        return TryGetBodyPosition(source, out position);
+    }
 
-            if (angle >= 0) 
-                return angle;
-            
-            return angle + 360;
+    public static bool TryGetBodyPosition(Player source, out Vector3 position)
+    {
+        position = default;
+        var bones = source != null ? source.PlayerBones : null;
+        var body = bones != null ? bones.BodyTransform?.Original : null;
+        if (body == null)
+        {
+            return false;
         }
 
-        public static float CustomInverseLerp(float oldMin, float oldMax, float newMin, float newMax, float oldValue)
+        position = body.position;
+        return true;
+    }
+
+    public static VerticalityValues AboveOrBelowCheck(float playerPosition, float soundPosition)
+    {
+        var height = soundPosition - playerPosition;
+        var display = Indicators.Display;
+        if (height > display.TripleChevronHeight)
         {
-            if (oldValue > oldMax) oldValue = oldMax;
-            if (oldValue < oldMin) oldValue = oldMin;
-
-            var oldRange = (oldMax - oldMin);
-            var newRange = (newMax - newMin);
-            var newValue = (((oldValue - oldMin) * newRange) / oldRange) + newMin;
-
-            return (newValue);
+            return VerticalityValues.VeryFarAbove;
         }
 
-        public static VerticalityValues AboveOrBelowCheck(float playerPosition, float soundPosition)
+        if (height < -display.TripleChevronHeight)
         {
-            if (soundPosition > playerPosition) 
-                return Mathf.Abs(soundPosition - playerPosition) >= 2f ? VerticalityValues.Above : VerticalityValues.Neither;
-            
-            if (playerPosition > soundPosition) 
-                return Mathf.Abs(playerPosition - soundPosition) >= 2f ? VerticalityValues.Below : VerticalityValues.Neither;
-            
-            return VerticalityValues.Neither;
+            return VerticalityValues.VeryFarBelow;
         }
+
+        if (height > display.DoubleChevronHeight)
+        {
+            return VerticalityValues.FarAbove;
+        }
+
+        if (height < -display.DoubleChevronHeight)
+        {
+            return VerticalityValues.FarBelow;
+        }
+
+        if (height > display.SingleChevronHeight)
+        {
+            return VerticalityValues.Above;
+        }
+
+        return height < -display.SingleChevronHeight ? VerticalityValues.Below : VerticalityValues.Neither;
     }
 }

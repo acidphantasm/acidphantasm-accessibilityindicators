@@ -3,41 +3,45 @@ using HarmonyLib;
 using SPT.Reflection.Patching;
 using System.Reflection;
 using AccessibilityIndicators.IndicatorUI;
-using AccessibilityIndicators.Scripts;
 
-namespace AccessibilityIndicators.Patches
+namespace AccessibilityIndicators.Patches;
+
+internal class GameWorldOnGameStartedPatch : ModulePatch
 {
-    internal class GameWorldOnGameStartedPatch : ModulePatch
+    protected override MethodBase GetTargetMethod()
     {
-        protected override MethodBase GetTargetMethod()
-        {
-            return AccessTools.Method(typeof(GameWorld), nameof(GameWorld.OnGameStarted));
-        }
-
-        [PatchPostfix]
-        public static void PatchPostfix()
-        {
-            if (Panel.IndicatorHUD == null) 
-                Panel.CreateHUD();
-        }
+        return AccessTools.Method(typeof(GameWorld), nameof(GameWorld.OnGameStarted));
     }
 
-    internal class GameWorldUnregisterPlayerPatch : ModulePatch
+    [PatchPostfix]
+    public static void PatchPostfix()
     {
-        protected override MethodBase GetTargetMethod()
+        if (Panel.IndicatorHUD == null)
         {
-            return AccessTools.Method(typeof(GameWorld), nameof(GameWorld.UnregisterPlayer));
+            Panel.CreateHUD();
         }
+    }
+}
 
-        [PatchPostfix]
-        public static void PatchPostFix(IPlayer iPlayer)
+internal class GameWorldUnregisterPlayerPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(GameWorld), nameof(GameWorld.UnregisterPlayer));
+    }
+
+    [PatchPostfix]
+    public static void PatchPostFix(IPlayer iPlayer)
+    {
+        var player = iPlayer as Player;
+        if (player == null)
         {
-            var player = iPlayer as Player;
-            if (player == null) 
-                return;
-            
-            if (player.IsYourPlayer && Panel.IndicatorHUD != null) 
-                Panel.Dispose();
+            return;
+        }
+        
+        if (player.IsYourPlayer && Panel.IndicatorHUD != null)
+        {
+            Panel.Dispose();
         }
     }
 }
